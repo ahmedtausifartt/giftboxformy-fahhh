@@ -236,6 +236,13 @@
                     {
                         sender: '~miju2210',
                         phone: '+880 1793-872060',
+                        text: 'প্রিয় শিক্ষার্থীরা,<br>আগামীকাল সকাল 11.0 টার সময় কেমিস্ট্রি পরীক্ষা হবে না। পরীক্ষা এবং ক্লাসটি শনিবার ৩:২০-৫:০০ পর্যন্ত হবে। 14/17 ইকবাল রোড উদ্ভাস বিল্ডিং।',
+                        time: '8:00 am',
+                        isIncoming: true
+                    },
+                    {
+                        sender: '~miju2210',
+                        phone: '+880 1793-872060',
                         text: 'প্রিয় শিক্ষার্থীরা,<br>আগামীকাল সকাল 11.0 টার সময় কেমিস্ট্রি ক্লাস হবে। 14/17 ইকবাল রোড উদ্ভাস বিল্ডিং।',
                         time: '8:01 pm',
                         isIncoming: true
@@ -355,7 +362,7 @@
 
             const filteredChats = chatsData.filter(chat => {
                 const matchesSearch = chat.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                                     chat.subtext.toLowerCase().includes(searchTerm.toLowerCase());
+                                   chat.subtext.toLowerCase().includes(searchTerm.toLowerCase());
                 if (activeFilter === 'unread') return matchesSearch && chat.unread > 0;
                 return matchesSearch;
             });
