@@ -269,3 +269,68 @@ Snapchat-601482410.jpg
         (err) => console.warn('Failed to load image:', path, err)
       );
     });
+
+    // ==========================================
+    // 6. FIRST-PERSON WALKING CONTROLS
+    // ==========================================
+    const controls = new PointerLockControls(camera, document.body);
+    const overlay = document.getElementById('overlay');
+
+    overlay.addEventListener('click', () => controls.lock());
+    controls.addEventListener('lock', () => overlay.classList.add('hidden'));
+    controls.addEventListener('unlock', () => overlay.classList.remove('hidden'));
+
+    const keys = { forward: false, backward: false, left: false, right: false };
+
+    document.addEventListener('keydown', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': keys.forward = true; break;
+        case 'KeyS': case 'ArrowDown': keys.backward = true; break;
+        case 'KeyA': case 'ArrowLeft': keys.left = true; break;
+        case 'KeyD': case 'ArrowRight': keys.right = true; break;
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': keys.forward = false; break;
+        case 'KeyS': case 'ArrowDown': keys.backward = false; break;
+        case 'KeyA': case 'ArrowLeft': keys.left = false; break;
+        case 'KeyD': case 'ArrowRight': keys.right = false; break;
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==========================================
+    // 7. ANIMATION & MOVEMENT LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+    const speed = 5.0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      if (controls.isLocked) {
+        if (keys.forward) controls.moveForward(speed * delta);
+        if (keys.backward) controls.moveForward(-speed * delta);
+        if (keys.right) controls.moveRight(speed * delta);
+        if (keys.left) controls.moveRight(-speed * delta);
+
+        const margin = 0.8;
+        camera.position.x = Math.max(-tunnelWidth / 2 + margin, Math.min(tunnelWidth / 2 - margin, camera.position.x));
+        camera.position.z = Math.max(-tunnelLength + 4, Math.min(6, camera.position.z));
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
