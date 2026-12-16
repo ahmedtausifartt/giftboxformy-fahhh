@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Void Gallery</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #050508; font-family: system-ui, sans-serif; color: #fff; }
+    #overlay {
+      position: fixed; inset: 0;
+      background: rgba(5, 5, 8, 0.85);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; z-index: 10;
+      transition: opacity 0.4s ease;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    #overlay h1 { font-size: 2rem; font-weight: 500; letter-spacing: 2px; margin-bottom: 12px; }
+    #overlay p { color: #9ca3af; font-size: 0.95rem; line-height: 1.6; }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.5);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="overlay">
+    <h1>ENTER GALLERY</h1>
+    <p>Click anywhere to start<br><b>W A S D</b> or <b>Arrow Keys</b> to walk &bull; <b>Mouse</b> to look &bull; <b>ESC</b> to pause</p>
+  </div>
+  <div id="crosshair"></div>
+
+  <!-- Import Three.js & PointerLockControls via CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+    // ==========================================
+    // 1. ADD YOUR PHOTOS HERE
+    // ==========================================
+   const rawFileList = `
+    20260321173502912.jpg
+20260321_190049-1.jpg
+IMG-20251216-WA0068.jpg
+IMG-20260819-WA0103.jpg
+IMG-20260819-WA0105.jpg
+IMG-20260908-WA0024.jpg
+IMG-20260908-WA0049.jpg
+IMG-20260908-WA0059.jpg
+IMG-20260908-WA0062.jpg
+IMG-20260915-WA0043.jpg
+IMG-20260915-WA0048.jpg
+IMG-20260915-WA0051.jpg
+IMG-20260915-WA0054.jpg
+IMG-20261102-WA0596.jpg
+IMG-20261208-WA0000.jpg
+IMG-20261208-WA0001.jpg
+IMG-20261208-WA0002.jpg
+IMG-20261208-WA0005.jpg
+IMG_0861_045642.jpg
+IMG_0862_045638.jpg
+IMG_0864_045759.jpg
+IMG_20260511_164945.jpg
+IMG_20260511_165201.jpg
+IMG_20260511_165936.jpg
+IMG_20260511_172427.jpg
+IMG_20260511_172429.jpg
+IMG_20260520_181812_928.jpg
+IMG_20260520_181819_803 (1).jpg
+IMG_20260623_102849.jpg
+IMG_20260623_102852.jpg
+IMG_20260623_102917.jpg
+IMG_20260623_102930.jpg
+IMG_20260623_102953.jpg
+IMG_20260625_103953.jpg
+IMG_20260625_103956.jpg
+IMG_20260625_104000.jpg
+IMG_20260714_161223.jpg
+IMG_20260714_161332-1.jpg
+IMG_20260714_161338.jpg
+IMG_20260725_135110.jpg
+IMG_20260802_184721_210.jpg
+IMG_20260802_184733_250.jpg
+IMG_20260802_184741_077.jpg
+IMG_20260802_184745_126.jpg
+IMG_20260802_184746_375.jpg
+IMG_20260802_184752_120.jpg
+IMG_20260825_163229.jpg
+IMG_20260825_164344.jpg
+IMG_20260825_165821.jpg
+IMG_20260830_133055.jpg
+IMG_20260830_133122.jpg
+IMG_20260830_135213.jpg
+IMG_20260830_215616_144.jpg
+IMG_20260909_130029.jpg
+IMG_20260909_135207 (1).jpg
+IMG_20260909_135207 (2).jpg
+IMG_20260909_135220 (2).jpg
+IMG_20260909_141234 (1).jpg
+IMG_20260920_162515.jpg
+IMG_20260920_162526.jpg
+IMG_20260922_164924.jpg
+IMG_20260922_165625.jpg
+IMG_20260922_171222.jpg
+IMG_20260922_171238.jpg
+IMG_20260922_171239.jpg
+IMG_20260922_171244.jpg
+IMG_20260922_171248.jpg
+IMG_20260922_171251.jpg
+IMG_20261006_202831_666.jpg
+IMG_20261006_202833_048.jpg
+IMG_20261007_021236_302.jpg
+IMG_20261007_021401_825.jpg
+IMG_20261014_132356.jpg
+IMG_20261014_132404.jpg
+IMG_20261014_132409.jpg
+IMG_20261014_132520.jpg
+IMG_20261029_124127_565.jpg
+IMG_20261030_163121.jpg
+IMG_20261030_163202.jpg
+IMG_20261104_090524.jpg
+IMG_20261104_090557.jpg
+IMG_20261104_092706.jpg
+IMG_20261104_093301.jpg
+IMG_20261104_093500.jpg
+IMG_20261104_094249.jpg
+IMG_20261104_094553.jpg
+IMG_20261104_101259.jpg
+IMG_20261104_101849.jpg
+IMG_20261104_102017.jpg
+IMG_20261104_105737.jpg
+IMG_20261104_105847.jpg
+IMG_20261115_164125.jpg
+IMG_20261115_164129.jpg
+IMG_20261117_132511_931.jpg
+IMG_20261202_171326665.jpg
+IMG_20261202_171332544.jpg
+IMG_20261202_171407566.jpg
+IMG_20261208_155639573_HDR.jpg
+IMG_20261208_165051755_HDR.jpg
+IMG_20261208_165446067.jpg
+IMG_3767.jpg
+IMG_3773.jpg
+inbound8096811110358446995.jpg
+Snapchat-1564082233.jpg
+Snapchat-1835197280.jpg
+Snapchat-2123070680.jpg
+Snapchat-477772234.jpg
+Snapchat-601482410.jpg
+
+    `;
+
+    const photoPaths = rawFileList
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map(name => `photos/${name.trim()}`);
+    // ==========================================
+    // 2. SCENE, FOG & CAMERA SETUP
+    // ==========================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050508);
+    // Exponential fog creates the "infinite void" fade effect
+    scene.fog = new THREE.FogExp2(0x050508, 0.045);
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.7, 4); // Eye level height (1.7m)
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    // ==========================================
+    // 3. LIGHTING
+    // ==========================================
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    // Player flashlight / soft aura so nearby walls are always visible
+    const playerLight = new THREE.PointLight(0xdbeafe, 1.5, 18);
+    camera.add(playerLight);
+    scene.add(camera);
+
+    // ==========================================
+    // 4. TUNNEL / VOID ARCHITECTURE
+    // ==========================================
+    const tunnelWidth = 8;
+    const spacing = 6; // Distance between photos along the tunnel
+    const tunnelLength = Math.ceil(photoPaths.length / 2) * spacing + 12;
+
+    // Minimalist grid floor for spatial orientation in the void
+    const grid = new THREE.GridHelper(tunnelLength * 2, tunnelLength * 2, 0x222233, 0x11111a);
+    grid.position.z = -tunnelLength / 2 + 4;
+    scene.add(grid);
+
+    // Subtle dark translucent walls (optional — comment out for a pure open void)
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0x09090f,
+      roughness: 0.9,
+      metalness: 0.1,
+      side: THREE.DoubleSide
+    });
+    const wallGeo = new THREE.PlaneGeometry(tunnelLength + 10, 6);
+
+    const leftWall = new THREE.Mesh(wallGeo, wallMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(-tunnelWidth / 2, 3, -tunnelLength / 2 + 4);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(wallGeo, wallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(tunnelWidth / 2, 3, -tunnelLength / 2 + 4);
+    scene.add(rightWall);
+
+    // ==========================================
+    // 5. LOAD & HANG PHOTOS ON WALLS
+    // ==========================================
+    const textureLoader = new THREE.TextureLoader();
+    const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+
+    photoPaths.forEach((path, index) => {
+      textureLoader.load(path, (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        // Automatically keep the photo's original aspect ratio
+        const aspect = texture.image.width / texture.image.height;
+        const height = 2.2;
+        const width = height * aspect;
+
+        // Photo mesh
+        const photoGeo = new THREE.PlaneGeometry(width, height);
+        const photoMat = new THREE.MeshBasicMaterial({ map: texture });
+        const photoMesh = new THREE.Mesh(photoGeo, photoMat);
+
+        // Backing frame slightly larger than photo
+        const frameGeo = new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.08);
+        const frameMesh = new THREE.Mesh(frameGeo, frameMaterial);
+        photoMesh.position.z = 0.045; // Place photo right on front of frame
+
+        const group = new THREE.Group();
+        group.add(frameMesh);
+        group.add(photoMesh);
+
+        // Alternate Left (even index) and Right (odd index) walls
+        const isLeft = index % 2 === 0;
+        const row = Math.floor(index / 2);
+        const zPos = -row * spacing - 2;
+
+        group.position.set(isLeft ? -tunnelWidth / 2 + 0.05 : tunnelWidth / 2 - 0.05, 1.8, zPos);
+        group.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
+
+        scene.add(group);
+      });
+    });
+
+    // ==========================================
+    // 6. FIRST-PERSON WALKING CONTROLS
+    // ==========================================
+    const controls = new PointerLockControls(camera, document.body);
+    const overlay = document.getElementById('overlay');
+
+    overlay.addEventListener('click', () => controls.lock());
+    controls.addEventListener('lock', () => overlay.classList.add('hidden'));
+    controls.addEventListener('unlock', () => overlay.classList.remove('hidden'));
+
+    const keys = { forward: false, backward: false, left: false, right: false };
+
+    document.addEventListener('keydown', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': keys.forward = true; break;
+        case 'KeyS': case 'ArrowDown': keys.backward = true; break;
+        case 'KeyA': case 'ArrowLeft': keys.left = true; break;
+        case 'KeyD': case 'ArrowRight': keys.right = true; break;
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': keys.forward = false; break;
+        case 'KeyS': case 'ArrowDown': keys.backward = false; break;
+        case 'KeyA': case 'ArrowLeft': keys.left = false; break;
+        case 'KeyD': case 'ArrowRight': keys.right = false; break;
+      }
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==========================================
+    // 7. ANIMATION & MOVEMENT LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+    const speed = 5.0; // Walking speed
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      if (controls.isLocked) {
+        if (keys.forward) controls.moveForward(speed * delta);
+        if (keys.backward) controls.moveForward(-speed * delta);
+        if (keys.right) controls.moveRight(speed * delta);
+        if (keys.left) controls.moveRight(-speed * delta);
+
+        // Keep player inside the tunnel walls
+        const margin = 0.8;
+        camera.position.x = Math.max(-tunnelWidth / 2 + margin, Math.min(tunnelWidth / 2 - margin, camera.position.x));
+        camera.position.z = Math.max(-tunnelLength + 4, Math.min(6, camera.position.z));
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
