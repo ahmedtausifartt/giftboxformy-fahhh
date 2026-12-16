@@ -50,10 +50,10 @@
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
     // ==========================================
-    // 1. ADD YOUR PHOTOS HERE
+    // 1. YOUR PHOTOS
     // ==========================================
-   const rawFileList = `
-    20260321173502912.jpg
+    const rawFileList = `
+20260321173502912.jpg
 20260321_190049-1.jpg
 IMG-20251216-WA0068.jpg
 IMG-20260819-WA0103.jpg
@@ -161,24 +161,27 @@ Snapchat-1835197280.jpg
 Snapchat-2123070680.jpg
 Snapchat-477772234.jpg
 Snapchat-601482410.jpg
-
     `;
+
+    // If this index.html is in the ROOT of your repo (next to the 3dgallery folder), keep '3dgallery/'.
+    // If you put index.html INSIDE the 3dgallery folder, change '3dgallery/' to './'.
+    const folderPath = '3dgallery/';
 
     const photoPaths = rawFileList
       .trim()
       .split(/\r?\n/)
       .filter(Boolean)
-      .map(name => `photos/${name.trim()}`);
+      .map(name => `${folderPath}${encodeURIComponent(name.trim())}`);
+
     // ==========================================
     // 2. SCENE, FOG & CAMERA SETUP
     // ==========================================
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x050508);
-    // Exponential fog creates the "infinite void" fade effect
     scene.fog = new THREE.FogExp2(0x050508, 0.045);
 
     const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 1.7, 4); // Eye level height (1.7m)
+    camera.position.set(0, 1.7, 4);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -191,7 +194,6 @@ Snapchat-601482410.jpg
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
     scene.add(ambientLight);
 
-    // Player flashlight / soft aura so nearby walls are always visible
     const playerLight = new THREE.PointLight(0xdbeafe, 1.5, 18);
     camera.add(playerLight);
     scene.add(camera);
@@ -200,15 +202,13 @@ Snapchat-601482410.jpg
     // 4. TUNNEL / VOID ARCHITECTURE
     // ==========================================
     const tunnelWidth = 8;
-    const spacing = 6; // Distance between photos along the tunnel
+    const spacing = 6;
     const tunnelLength = Math.ceil(photoPaths.length / 2) * spacing + 12;
 
-    // Minimalist grid floor for spatial orientation in the void
     const grid = new THREE.GridHelper(tunnelLength * 2, tunnelLength * 2, 0x222233, 0x11111a);
     grid.position.z = -tunnelLength / 2 + 4;
     scene.add(grid);
 
-    // Subtle dark translucent walls (optional — comment out for a pure open void)
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0x09090f,
       roughness: 0.9,
@@ -231,106 +231,41 @@ Snapchat-601482410.jpg
     // 5. LOAD & HANG PHOTOS ON WALLS
     // ==========================================
     const textureLoader = new THREE.TextureLoader();
+    textureLoader.setCrossOrigin('anonymous');
     const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
 
     photoPaths.forEach((path, index) => {
-      textureLoader.load(path, (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
+      textureLoader.load(
+        path,
+        (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
 
-        // Automatically keep the photo's original aspect ratio
-        const aspect = texture.image.width / texture.image.height;
-        const height = 2.2;
-        const width = height * aspect;
+          const aspect = texture.image.width / texture.image.height;
+          const height = 2.2;
+          const width = height * aspect;
 
-        // Photo mesh
-        const photoGeo = new THREE.PlaneGeometry(width, height);
-        const photoMat = new THREE.MeshBasicMaterial({ map: texture });
-        const photoMesh = new THREE.Mesh(photoGeo, photoMat);
+          const photoGeo = new THREE.PlaneGeometry(width, height);
+          const photoMat = new THREE.MeshBasicMaterial({ map: texture });
+          const photoMesh = new THREE.Mesh(photoGeo, photoMat);
 
-        // Backing frame slightly larger than photo
-        const frameGeo = new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.08);
-        const frameMesh = new THREE.Mesh(frameGeo, frameMaterial);
-        photoMesh.position.z = 0.045; // Place photo right on front of frame
+          const frameGeo = new THREE.BoxGeometry(width + 0.16, height + 0.16, 0.08);
+          const frameMesh = new THREE.Mesh(frameGeo, frameMaterial);
+          photoMesh.position.z = 0.045;
 
-        const group = new THREE.Group();
-        group.add(frameMesh);
-        group.add(photoMesh);
+          const group = new THREE.Group();
+          group.add(frameMesh);
+          group.add(photoMesh);
 
-        // Alternate Left (even index) and Right (odd index) walls
-        const isLeft = index % 2 === 0;
-        const row = Math.floor(index / 2);
-        const zPos = -row * spacing - 2;
+          const isLeft = index % 2 === 0;
+          const row = Math.floor(index / 2);
+          const zPos = -row * spacing - 2;
 
-        group.position.set(isLeft ? -tunnelWidth / 2 + 0.05 : tunnelWidth / 2 - 0.05, 1.8, zPos);
-        group.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
+          group.position.set(isLeft ? -tunnelWidth / 2 + 0.05 : tunnelWidth / 2 - 0.05, 1.8, zPos);
+          group.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
 
-        scene.add(group);
-      });
+          scene.add(group);
+        },
+        undefined,
+        (err) => console.warn('Failed to load image:', path, err)
+      );
     });
-
-    // ==========================================
-    // 6. FIRST-PERSON WALKING CONTROLS
-    // ==========================================
-    const controls = new PointerLockControls(camera, document.body);
-    const overlay = document.getElementById('overlay');
-
-    overlay.addEventListener('click', () => controls.lock());
-    controls.addEventListener('lock', () => overlay.classList.add('hidden'));
-    controls.addEventListener('unlock', () => overlay.classList.remove('hidden'));
-
-    const keys = { forward: false, backward: false, left: false, right: false };
-
-    document.addEventListener('keydown', (e) => {
-      switch (e.code) {
-        case 'KeyW': case 'ArrowUp': keys.forward = true; break;
-        case 'KeyS': case 'ArrowDown': keys.backward = true; break;
-        case 'KeyA': case 'ArrowLeft': keys.left = true; break;
-        case 'KeyD': case 'ArrowRight': keys.right = true; break;
-      }
-    });
-
-    document.addEventListener('keyup', (e) => {
-      switch (e.code) {
-        case 'KeyW': case 'ArrowUp': keys.forward = false; break;
-        case 'KeyS': case 'ArrowDown': keys.backward = false; break;
-        case 'KeyA': case 'ArrowLeft': keys.left = false; break;
-        case 'KeyD': case 'ArrowRight': keys.right = false; break;
-      }
-    });
-
-    // Handle window resize
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // ==========================================
-    // 7. ANIMATION & MOVEMENT LOOP
-    // ==========================================
-    const clock = new THREE.Clock();
-    const speed = 5.0; // Walking speed
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const delta = clock.getDelta();
-
-      if (controls.isLocked) {
-        if (keys.forward) controls.moveForward(speed * delta);
-        if (keys.backward) controls.moveForward(-speed * delta);
-        if (keys.right) controls.moveRight(speed * delta);
-        if (keys.left) controls.moveRight(-speed * delta);
-
-        // Keep player inside the tunnel walls
-        const margin = 0.8;
-        camera.position.x = Math.max(-tunnelWidth / 2 + margin, Math.min(tunnelWidth / 2 - margin, camera.position.x));
-        camera.position.z = Math.max(-tunnelLength + 4, Math.min(6, camera.position.z));
-      }
-
-      renderer.render(scene, camera);
-    }
-
-    animate();
-  </script>
-</body>
-</html>
