@@ -25,6 +25,29 @@
       transform: translate(-50%, -50%);
       pointer-events: none;
     }
+    #joystick-zone {
+      position: fixed; bottom: 32px; left: 32px;
+      width: 110px; height: 110px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      display: none; /* Auto-shows on touch screens */
+      touch-action: none;
+      z-index: 20;
+    }
+    #joystick-knob {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    /* Show joystick automatically on phones/tablets */
+    @media (pointer: coarse) {
+      #joystick-zone { display: block; }
+    }
   </style>
 </head>
 <body>
@@ -34,6 +57,9 @@
     <p>Click anywhere to start<br><b>W A S D</b> or <b>Arrow Keys</b> to walk &bull; <b>Mouse</b> to look &bull; <b>ESC</b> to pause</p>
   </div>
   <div id="crosshair"></div>
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
 
   <!-- Import Three.js & PointerLockControls via CDN -->
   <script type="importmap">
@@ -46,6 +72,60 @@
   </script>
 
   <script type="module">
+    // ==========================================
+    // VIRTUAL JOYSTICK (MOBILE / ANDROID)
+    // ==========================================
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    const joyVec = { x: 0, y: 0 }; // -1 to 1
+    const maxRadius = 40;
+
+    joyZone.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      const touch = e.changedTouches[0];
+      joyTouchId = touch.identifier;
+      updateJoystick(touch);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          updateJoystick(touch);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec.x = 0;
+          joyVec.y = 0;
+          joyKnob.style.transform = `translate(-50%, -50%)`;
+        }
+      }
+    }
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec.x = dx / maxRadius;
+      joyVec.y = dy / maxRadius;
+    }
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
@@ -313,6 +393,9 @@ Snapchat-601482410.jpg
     const speed = 5.0;
 
     function animate() {
+      // Mobile joystick movement
+        if (Math.abs(joyVec.y) > 0.1) controls.moveForward(-joyVec.y * speed * delta);
+        if (Math.abs(joyVec.x) > 0.1) controls.moveRight(joyVec.x * speed * delta);
       requestAnimationFrame(animate);
       const delta = clock.getDelta();
 
