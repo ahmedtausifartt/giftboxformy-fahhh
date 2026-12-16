@@ -6,7 +6,7 @@
   <title>3D Void Gallery</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { overflow: hidden; background: #050508; font-family: system-ui, sans-serif; color: #fff; }
+    body { overflow: hidden; background: #050508; font-family: system-ui, sans-serif; color: #fff; user-select: none; }
     #overlay {
       position: fixed; inset: 0;
       background: rgba(5, 5, 8, 0.85);
@@ -17,7 +17,7 @@
     }
     #overlay.hidden { opacity: 0; pointer-events: none; }
     #overlay h1 { font-size: 2rem; font-weight: 500; letter-spacing: 2px; margin-bottom: 12px; }
-    #overlay p { color: #9ca3af; font-size: 0.95rem; line-height: 1.6; }
+    #overlay p { color: #9ca3af; font-size: 0.95rem; line-height: 1.6; padding: 0 20px; }
     #crosshair {
       position: fixed; top: 50%; left: 50%;
       width: 6px; height: 6px; border-radius: 50%;
@@ -31,7 +31,7 @@
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.08);
       border: 2px solid rgba(255, 255, 255, 0.25);
-      display: none; /* Auto-shows on touch screens */
+      display: none;
       touch-action: none;
       z-index: 20;
     }
@@ -44,7 +44,6 @@
       transform: translate(-50%, -50%);
       pointer-events: none;
     }
-    /* Show joystick automatically on phones/tablets */
     @media (pointer: coarse) {
       #joystick-zone { display: block; }
     }
@@ -54,7 +53,7 @@
 
   <div id="overlay">
     <h1>ENTER GALLERY</h1>
-    <p>Click anywhere to start<br><b>W A S D</b> or <b>Arrow Keys</b> to walk &bull; <b>Mouse</b> to look &bull; <b>ESC</b> to pause</p>
+    <p>Tap or click anywhere to start<br><b>W A S D</b> / <b>Joystick</b> to walk &bull; <b>Mouse</b> or <b>Drag</b> to look</p>
   </div>
   <div id="crosshair"></div>
   <div id="joystick-zone">
@@ -65,67 +64,13 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
       }
     }
   </script>
 
   <script type="module">
-    // ==========================================
-    // VIRTUAL JOYSTICK (MOBILE / ANDROID)
-    // ==========================================
-    const joyZone = document.getElementById('joystick-zone');
-    const joyKnob = document.getElementById('joystick-knob');
-    let joyTouchId = null;
-    const joyVec = { x: 0, y: 0 }; // -1 to 1
-    const maxRadius = 40;
-
-    joyZone.addEventListener('touchstart', (e) => {
-      e.stopPropagation();
-      const touch = e.changedTouches[0];
-      joyTouchId = touch.identifier;
-      updateJoystick(touch);
-    }, { passive: false });
-
-    joyZone.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      for (const touch of e.changedTouches) {
-        if (touch.identifier === joyTouchId) {
-          updateJoystick(touch);
-        }
-      }
-    }, { passive: false });
-
-    function resetJoystick(e) {
-      for (const touch of e.changedTouches) {
-        if (touch.identifier === joyTouchId) {
-          joyTouchId = null;
-          joyVec.x = 0;
-          joyVec.y = 0;
-          joyKnob.style.transform = `translate(-50%, -50%)`;
-        }
-      }
-    }
-    joyZone.addEventListener('touchend', resetJoystick);
-    joyZone.addEventListener('touchcancel', resetJoystick);
-
-    function updateJoystick(touch) {
-      const rect = joyZone.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      let dx = touch.clientX - centerX;
-      let dy = touch.clientY - centerY;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxRadius) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
-      }
-      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      joyVec.x = dx / maxRadius;
-      joyVec.y = dy / maxRadius;
-    }
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
@@ -243,9 +188,7 @@ Snapchat-477772234.jpg
 Snapchat-601482410.jpg
     `;
 
-    // If this index.html is in the ROOT of your repo (next to the 3dgallery folder), keep '3dgallery/'.
-    // If you put index.html INSIDE the 3dgallery folder, change '3dgallery/' to './'.
-   const folderPath = './';
+    const folderPath = './';
 
     const photoPaths = rawFileList
       .trim()
@@ -311,7 +254,6 @@ Snapchat-601482410.jpg
     // 5. LOAD & HANG PHOTOS ON WALLS
     // ==========================================
     const textureLoader = new THREE.TextureLoader();
-   
     const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
 
     photoPaths.forEach((path, index) => {
@@ -351,15 +293,113 @@ Snapchat-601482410.jpg
     });
 
     // ==========================================
-    // 6. FIRST-PERSON WALKING CONTROLS
+    // 6. CONTROLS (PC PointerLock + Mobile Drag)
     // ==========================================
     const controls = new PointerLockControls(camera, document.body);
     const overlay = document.getElementById('overlay');
+    let isStarted = false;
 
-    overlay.addEventListener('click', () => controls.lock());
-    controls.addEventListener('lock', () => overlay.classList.add('hidden'));
-    controls.addEventListener('unlock', () => overlay.classList.remove('hidden'));
+    overlay.addEventListener('click', () => {
+      isStarted = true;
+      overlay.classList.add('hidden');
+      try {
+        controls.lock();
+      } catch (e) {
+        // Fallback drag-look handles mobile/Android automatically
+      }
+    });
 
+    controls.addEventListener('unlock', () => {
+      if (!('ontouchstart' in window)) {
+        overlay.classList.remove('hidden');
+      }
+    });
+
+    // Touch / mouse drag-to-look when PointerLock isn't active
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!isStarted || controls.isLocked || e.target.closest('#joystick-zone')) return;
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    document.addEventListener('pointermove', (e) => {
+      if (!isDragging || controls.isLocked) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+
+      euler.setFromQuaternion(camera.quaternion);
+      euler.y -= dx * 0.004;
+      euler.x -= dy * 0.004;
+      euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
+      camera.quaternion.setFromEuler(euler);
+    });
+
+    document.addEventListener('pointerup', () => { isDragging = false; });
+    document.addEventListener('pointercancel', () => { isDragging = false; });
+
+    // ==========================================
+    // VIRTUAL JOYSTICK (MOBILE / ANDROID)
+    // ==========================================
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    const joyVec = { x: 0, y: 0 };
+    const maxRadius = 40;
+
+    joyZone.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      const touch = e.changedTouches[0];
+      joyTouchId = touch.identifier;
+      updateJoystick(touch);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          updateJoystick(touch);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec.x = 0;
+          joyVec.y = 0;
+          joyKnob.style.transform = `translate(-50%, -50%)`;
+        }
+      }
+    }
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec.x = dx / maxRadius;
+      joyVec.y = dy / maxRadius;
+    }
+
+    // Keyboard controls (PC)
     const keys = { forward: false, backward: false, left: false, right: false };
 
     document.addEventListener('keydown', (e) => {
@@ -393,17 +433,19 @@ Snapchat-601482410.jpg
     const speed = 5.0;
 
     function animate() {
-      // Mobile joystick movement
-        if (Math.abs(joyVec.y) > 0.1) controls.moveForward(-joyVec.y * speed * delta);
-        if (Math.abs(joyVec.x) > 0.1) controls.moveRight(joyVec.x * speed * delta);
       requestAnimationFrame(animate);
       const delta = clock.getDelta();
 
-      if (controls.isLocked) {
+      if (isStarted || controls.isLocked) {
+        // PC keyboard movement
         if (keys.forward) controls.moveForward(speed * delta);
         if (keys.backward) controls.moveForward(-speed * delta);
         if (keys.right) controls.moveRight(speed * delta);
         if (keys.left) controls.moveRight(-speed * delta);
+
+        // Android joystick movement
+        if (Math.abs(joyVec.y) > 0.1) controls.moveForward(-joyVec.y * speed * delta);
+        if (Math.abs(joyVec.x) > 0.1) controls.moveRight(joyVec.x * speed * delta);
 
         const margin = 0.8;
         camera.position.x = Math.max(-tunnelWidth / 2 + margin, Math.min(tunnelWidth / 2 - margin, camera.position.x));
